@@ -5734,19 +5734,19 @@ function updateCaiInterior(dt) {
    以前是「雙手往後甩」的跑法：手貼在身後不動、上身壓得很低、膝蓋一直彎著，從背後看像蹲著一拐一拐地走。
    現在是自然的跑步：上身微微前傾，手肘彎起來和腳一前一後擺；前腳抬膝、後腳蹬直，蹬地之後兩腳短暫離地。 */
 await BOOT.y(0.75);
-const RUNP = { ank: [0, 0], y: 0, w: 0, T: [.026, .004, -.023, -.036, -.021, -.02, -.035, -.057, -.08, -.095, -.095, -.077, -.042, -.004, .024, .035],   /* T：半步分 16 格，每一格屁股該多高，腳才會剛好踩在地上（量出來的） */
+const RUNP = { ank: [0, 0], y: 0, w: 0, T: [.017, -.004, -.029, -.029, -.02, -.025, -.04, -.06, -.084, -.099, -.099, -.08, -.047, -.01, .017, .028],   /* T：半步分 16 格，每一格屁股該多高，腳才會剛好踩在地上（量出來的） */
   bump(p, c, w) { let d = p - c; d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.exp(-d * d / (w * w)); },
   pose(dt, k) { RUNP.w = k; RUNP.ank[0] = RUNP.ank[1] = 0; if (k < .002) { RUNP.y = 0; return; }
     const mix = (o, a, v) => { o.rotation[a] += (v - o.rotation[a]) * k; }, lean = body.rotation.x, B = RUNP.bump;
     for (let i = 0; i < 2; i++) { const ph = walkPhase + i * Math.PI, s = Math.sin(ph), th = s > 0 ? s * .6 : s * .86;   /* 正＝往後蹬、負＝往前抬 */
-      const kn = .2 + 1.5 * B(ph, 2.72, .82) + .72 * B(ph, 4.0, .8) + .2 * B(ph, 6.6, .7); mix(legs[i], 'x', th - lean); mix(knees[i], 'x', kn);
+      const kn = .2 + 1.12 * B(ph, 2.72, .82) + .72 * B(ph, 4.0, .8) + .2 * B(ph, 6.6, .7); mix(legs[i], 'x', th - lean); mix(knees[i], 'x', kn);
       const st = clamp(Math.cos(ph - .1) * 2.2 + .5, 0, 1); RUNP.ank[i] = -clamp((th + kn), -.6, 1.5) * (.25 + .6 * st) * k;   /* 踩地時腳掌放平，離地後腳尖自然垂下 */ }
     const u = ((walkPhase / Math.PI) % 1) * 16, n = Math.floor(u), f = u - n; RUNP.y = (RUNP.T[n & 15] * (1 - f) + RUNP.T[(n + 1) & 15] * f + .05 * Math.pow(Math.max(0, Math.cos((walkPhase - 1.7) * 2)), 1.5)) * k; body.position.y += RUNP.y;   /* 蹬地後兩腳離地的那一下 */
     const a = walkPhase - .22, S = Math.sin(a), wide = .2;   /* 手和同一邊的腳相反 */
     mix(armL, 'x', -S * .78 + .12); mix(arm, 'x', S * .78 + .12); mix(armL, 'z', -wide + Math.max(0, S) * .2); mix(arm, 'z', wide - Math.max(0, -S) * .2);
     mix(elbowL, 'x', -1.32 - S * .3); mix(elbowR, 'x', -1.32 + S * .3); },
   /* 跑的時候手輕輕握拳，不要張著手掌 */
-  fist() { if (RUNP.w < .01 || !GRIP.H) return; for (const H of [GRIP.H.r, GRIP.H.l]) for (const [o, q, q0] of H.F) o.quaternion.copy(q0).slerp(q, .8 * RUNP.w); } };
+  fist() { if (RUNP.w < .01) return; if (!GRIP.H) gripInit(); for (const H of [GRIP.H.r, GRIP.H.l]) for (const [o, q, q0] of H.F) o.quaternion.copy(q0).slerp(q, .8 * RUNP.w); } };
 let moveWant = 0, walkPhase = 0, speedNow = 0, dustT = 0, puffI = 0;
 let leanZ = 0, accLean = 0, landK = 0, landT = 9, prevFacing = 0, prevSpeed = 0;   // 動作重量感：轉彎傾斜、起步／煞車、落地緩衝
 // ---- 動作（表情動作）：抱胸三七步、伸懶腰、坐下、側躺撐頭、喝酒 ----
@@ -8787,7 +8787,7 @@ ${FACE_GLSL}          vec3 c = mix(fCB, fCE, A); A = max(A, B); if (A * fC.y < .
   onRider(() => { try { const m = heroSkinned(patch(0)); m.material = F.hero.m; m.castShadow = m.receiveShadow = false; m.renderOrder = 1; m.userData.noAO = 1; F.hero.mesh = m; } catch (e) { console.warn('主角五官建立失敗', e); } });
   return F;
 })();
-const RK_fa = new THREE.Quaternion();
+const RK_e0 = new THREE.Quaternion(), RK_e1 = new THREE.Quaternion(), RK_eY = new THREE.Vector3(0, 1, 0);
 function riderSync(dt) {
   if (charE) { gourdBack.visible = false; gourdHand.visible = false; } else if (outfit !== 'A') gourdBack.visible = false;
   if (!RIDER.ready) return; const R = RIDER; R.grp.visible = true;
@@ -8797,8 +8797,12 @@ function riderSync(dt) {
   const g1 = legQ(legs[1], 1), k1 = g1.clone().multiply(knees[1].quaternion), g0 = legQ(legs[0], -1), k0 = g0.clone().multiply(knees[0].quaternion);
   const B = R.B, D = new Array(R.nj).fill(null);
   D[B.Head] = RK_fq.copy(head.quaternion).multiply(FACE.hero.q); D[B.LeftArm] = qa; D[B.LeftForeArm] = D[B.LeftHand] = qe; D[B.RightArm] = ql; D[B.RightForeArm] = D[B.RightHand] = qle;
+  R.gw = (R.gw || 0) + ((grounded && !atk.stage ? inK : 0) - (R.gw || 0)) * (1 - Math.exp(-dt * 14)); let f1 = null, f0 = null;
+  if (R.gw > .01) { const inv = RK_e0.setFromAxisAngle(RK_eY, body.rotation.y).multiply(RK_e1.setFromAxisAngle(RK_rz, body.rotation.z)).invert(), W = R.gw;
+    const seg = (a, t) => inv.clone().multiply(RK_e1.setFromAxisAngle(RK_rx, a)).multiply(RK_e1.setFromAxisAngle(RK_rz, t)), leg = (i, s, g, k) => { const a = legs[i].rotation.x, b = a + knees[i].rotation.x, t = -s * (.1 - .018 * RUNP.w); g.slerp(seg(a, t), W); const f = k.clone(); k.slerp(seg(b, t), W); return f.slerp(seg(b + RUNP.ank[i], 0), W); };
+    f1 = leg(1, 1, g1, k1); f0 = leg(0, -1, g0, k0); }
   D[B.LeftUpLeg] = g1; D[B.LeftLeg] = D[B.LeftFoot] = k1; D[B.RightUpLeg] = g0; D[B.RightLeg] = D[B.RightFoot] = k0;
-  if (RUNP.w > .002 && grounded) { D[B.LeftFoot] = k1.clone().multiply(RK_fa.setFromAxisAngle(RK_rx, RUNP.ank[1])); D[B.RightFoot] = k0.clone().multiply(RK_fa.setFromAxisAngle(RK_rx, RUNP.ank[0])); }
+  if (f1) { D[B.LeftFoot] = f1; D[B.RightFoot] = f0; }
   if (!R.aDown) R.aDown = [null, new THREE.Quaternion().setFromAxisAngle(RK_rz, -.56), new THREE.Quaternion().setFromAxisAngle(RK_rz, .56)];
   for (const j of R.order) {
     if (!D[j]) { const p = R.parentIx[j]; const n = R.bones[j].name; if (p >= 0 && /Hand.|Toe|HeadTop/.test(n)) D[j] = D[p]; }
